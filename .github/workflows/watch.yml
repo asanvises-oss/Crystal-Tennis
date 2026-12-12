@@ -2,7 +2,7 @@ name: watch-courts
 on:
   schedule:
     # สำรอง: ถ้าบอทหยุดรันวน GitHub จะเริ่มให้ใหม่ภายในราวหนึ่งชั่วโมง
-    - cron: "7 * * * *"
+    - cron: "7,37 * * * *"
   workflow_dispatch:
 concurrency:
   group: watch
@@ -44,6 +44,12 @@ jobs:
           key: state-${{ github.run_id }}
       # เริ่มรอบถัดไปเองเสมอ (ถ้าเข้าเว็บไม่ได้ รอบจะสั้นลงเหลือ 30 นาทีเพื่ออ่านคุกกี้ใหม่)
       - if: success()
-        run: gh workflow run watch.yml --ref main -R "$GITHUB_REPOSITORY"
+        run: |
+          # GitHub API บางครั้งตอบ 500 ชั่วคราว (เคยทำให้บอทหยุดไปทั้งคืน) จึงลองซ้ำหลายครั้ง
+          for i in 1 2 3 4 5 6 7 8; do
+            gh workflow run watch.yml --ref main -R "$GITHUB_REPOSITORY" && exit 0
+            echo "ส่งคำสั่งเริ่มรอบถัดไปไม่สำเร็จ (ครั้งที่ $i) ลองใหม่"; sleep $((i * 30))
+          done
+          exit 1
         env:
           GH_TOKEN: ${{ github.token }}
